@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Tableau de bord{% endblock %}
+{% block head %}<script src="{% static 'js/chart.umd.min.js' %}?v=4"></script>{% endblock %}
+{% block content %}
+
+<!-- ===== Indicateurs ===== -->
+<div class="grid g-4">
+  <div class="card hero s-idle" id="hero">
+    <div class="card-h"><h2>État de la chambre froide</h2></div>
+    <div><div class="state"><span class="dot-state"></span><span id="hero-state">Chargement…</span></div><div class="why" id="hero-why">&nbsp;</div></div>
+  </div>
+  <div class="card">
+    <div class="card-h"><h2>Température</h2><span id="temp-badge" class="badge b-mute">–</span></div>
+    <div class="kpi" id="temp">-- <small>°C</small></div>
+    <div class="range"><div class="pin" id="temp-pin" style="left:50%"></div></div>
+    <div class="range-l"><span>0</span><span>{{ temp_min|floatformat:"-1" }} °C</span><span>{{ temp_max|floatformat:"-1" }} °C</span><span id="range-max">10+</span></div>
+  </div>
+  <div class="card">
+    <div class="card-h"><h2>Humidité</h2></div>
+    <div class="kpi" id="hum" style="color:var(--blue)">-- <small>%</small></div>
+    <div class="muted" style="margin-top:14px">Capteur DHT11 · ESP8266</div>
+  </div>
+  <div class="card">
+    <div class="card-h"><h2>Dernière mesure</h2><span id="live" class="badge b-mute">–</span></div>
+    <div class="kpi" id="last-time" style="font-size:28px">--:--</div>
+    <div class="muted" id="last-age" style="margin-top:14px">–</div>
+  </div>
+</div>
+
+<!-- ===== Graphique + IA ===== -->
+<div class="grid g-chart" style="margin-top:16px">
+  <div class="card">
+    <div class="card-h">
+      <h2>Température · prévision IA</h2>
+      <div class="seg" id="win">
+        <button data-m="15">15 min</button><button data-m="60" class="on">1 h</button><button data-m="360">6 h</button><button data-m="1440">24 h</button>
+      </div>
+    </div>
+    <div class="chart"><canvas id="chart"></canvas></div>
+    <div class="muted" style="margin-top:8px">Zone verte = plage autorisée · ligne bleue = mesures (rouge hors plage) · pointillés = tendance IA à +10 min · les interruptions de mesure (&gt; 2 min) coupent la courbe.</div>
+  </div>
+  <div class="card">
+    <div class="card-h"><h2>Alerte prédictive IA</h2><span id="ai-badge" class="badge b-mute">…</span></div>
+    <div class="ai-big" id="ai-message">Calcul en cours…</div>
+    <div class="kv">
+      <b>Tendance</b><span id="ai-slope" class="mono">–</span>
+      <b>Dans 10 min</b><span id="ai-f10" class="mono">–</span>
+      <b>Dans 30 min</b><span id="ai-f30" class="mono">–</span>
+      <b>Fiabilité (R²)</b><span id="ai-r2" class="mono">–</span>
+    </div>
+    <div id="ai-anoms-box" class="hidden"><div style="margin-top:14px;font-weight:700">Anomalies capteur</div><ul class="anoms" id="ai-anoms"></ul></div>
+    <div class="muted" style="margin-top:14px">Régression linéaire sur les mesures des 15 dernières minutes. Alerte envoyée au technicien si un dépassement est prévu dans moins de 15 min.</div>
+  </div>
+</div>
+
+<!-- ===== Incident + escalade ===== -->
+<div class="section"><h3>Incident & escalade</h3><span id="incident-badge" class="badge b-ok">Aucun incident</span></div>
+<div class="card">
+  <div class="kv" style="margin-bottom:16px">
+    <b>Statut</b><span id="incident-status">Pas d’incident</span>
+    <b>Mesures hors plage</b><span id="incident-counter" class="mono">0</span>
+    <b>Depuis</b><span id="incident-since">–</span>
+  </div>
+  <div class="steps">
+    {% for op in operators %}
+    <div class="step locked" id="op{{ op.n }}" data-can="{{ op.can|yesno:'1,0' }}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        <div><div class="lvl">Niveau {{ op.n }} · {% if op.n == 1 %}dès 1 mesure{% elif op.n == 2 %}après 3 mesures{% else %}après 6 mesures{% endif %}</div>
+          <div class="who">{{ op.name }}</div><div class="muted">{{ op.role }}</div></div>
+        <span id="op{{ op.n }}_ack_status" class="badge b-mute">En attente</span>
+      </div>
+      <div class="op-body hidden">
+        <label style="display:block;margin-top:12px"><input type="checkbox" id="op{{ op.n }}_ack" {% if not op.can %}disabled{% endif %}> Accusé de réception</label>
+        <textarea id="op{{ op.n }}_comment" placeholder="Action menée / commentaire…" {% if not op.can %}disabled{% endif %}></textarea>
+        {% if op.can %}<button class="btn" id="op{{ op.n }}_save" data-op="{{ op.n }}">Valider et signer</button>
+        {% else %}<div class="muted">🔒 Réservé au rôle « {% if op.n == 1 %}Technicien{% else %}Responsable{% endif %} »</div>{% endif %}
+        <div class="sig" id="op{{ op.n }}_sig">Pas encore validé</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ===== Assistant IA ===== -->
+<div class="section"><h3>Assistant IA</h3><span class="badge b-blue">Questions sur vos données</span></div>
+<div class="card">
+  <div class="chat" id="chat"><div class="msg bot">Bonjour {{ user.first_name|default:user.username }} ! Posez une question sur la chambre froide : état actuel, moyenne sur 24 h, incidents, prévision…</div></div>
+  <div class="chips">
+    <button type="button">Quelle est la situation actuelle ?</button><button type="button">Température moyenne sur 24 h ?</button>
+    <button type="button">Combien d'incidents cette semaine ?</button><button type="button">Quel est le risque pour les prochaines minutes ?</button>
+    <button type="button">Dossiers non signés ?</button>
+  </div>
+  <form class="chat-in" id="chat-form"><input id="chat-q" placeholder="Ex. Combien d'incidents cette semaine ?" autocomplete="off"><button class="btn btn-ai" type="submit">Envoyer</button></form>
+</div>
+
+{% if mqtt_enabled %}
+<div class="section"><h3>Actionneur LED (MQTT)</h3></div>
+<div class="card"><button class="btn btn-ok" onclick="sendLed('ON')">LED ON</button> <button class="btn btn-bad" onclick="sendLed('OFF')">LED OFF</button> <span id="led-status" class="muted" style="margin-left:10px"></span></div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>const TEMP_MIN = {{ temp_min|stringformat:"g" }}, TEMP_MAX = {{ temp_max|stringformat:"g" }};</script>
+<script src="{% static 'js/chart_utils.js' %}?v=4"></script>
+<script src="{% static 'js/dashboard.js' %}?v=4"></script>
+{% endblock %}

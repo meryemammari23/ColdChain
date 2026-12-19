@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Incident #{{ incident.id }}{% endblock %}{% block page %}Dossier d'incident #{{ incident.id }}{% endblock %}
+{% block subtitle %}<a href="{% url 'incident_archive' %}">← Retour à l'historique</a>{% endblock %}
+{% block content %}
+<div class="grid g-2">
+  <div class="card">
+    <div class="card-h"><h2>Informations</h2>{% if incident.is_open %}<span class="badge b-bad">En cours</span>{% else %}<span class="badge b-ok">Terminé</span>{% endif %}</div>
+    <div class="kv">
+      <b>Début</b><span>{{ incident.start_at|date:"d/m/Y H:i:s" }}</span>
+      <b>Fin</b><span>{{ incident.end_at|date:"d/m/Y H:i:s"|default:"en cours" }}</span>
+      <b>Durée</b><span>{{ incident.duration_display }}</span>
+      <b>Mesures hors plage</b><span>{{ incident.counter }}</span>
+      <b>Température max</b><span class="t-bad"><b>{{ incident.max_temp|floatformat:1 }} °C</b></span>
+      <b>Température min</b><span>{{ incident.min_temp|floatformat:1 }} °C</span>
+      <b>Plage autorisée</b><span>{{ temp_min|floatformat:"-1" }} – {{ temp_max|floatformat:"-1" }} °C</span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-h"><h2>Escalade & accusés</h2></div>
+    {% for op in incident.operators %}
+      <div style="padding:10px 0;border-bottom:1px solid var(--line)">
+        <div style="display:flex;justify-content:space-between;gap:8px"><div><b>Niveau {{ op.n }} · {{ op.name }}</b> <span class="muted">{{ op.role }}</span></div>
+        {% if op.ack %}<span class="badge b-ok">Accusé ✓</span>{% else %}<span class="badge b-mute">Pas d'accusé</span>{% endif %}</div>
+        <div style="margin-top:4px">{{ op.comment|default:"—" }}</div>
+        {% if op.by %}<div class="muted">Signé par {{ op.by.get_full_name|default:op.by.username }} le {{ op.saved_at|date:"d/m/Y H:i:s" }}</div>{% endif %}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="section"><h3>Clôture du dossier par le responsable</h3>
+  {% if incident.signed_by %}<span class="badge b-ai">Signé</span>{% else %}<span class="badge b-warn">En attente</span>{% endif %}</div>
+<div class="card" id="sign-box">
+  {% if incident.signed_by %}
+    <div class="kv"><b>Décision</b><span><b>{{ incident.signoff_decision }}</b></span>
+      <b>Commentaire</b><span>{{ incident.signoff_comment|default:"—" }}</span>
+      <b>Signé par</b><span>{{ incident.signed_by.get_full_name|default:incident.signed_by.username }} – {{ incident.signed_at|date:"d/m/Y H:i:s" }}</span></div>
+  {% elif incident.is_open %}
+    <div class="muted">L'incident est encore en cours : la signature sera possible après le retour dans la plage.</div>
+  {% elif can_sign %}
+    <div class="kv" style="align-items:center">
+      <b>Décision</b><select id="decision" style="padding:9px;border-radius:9px;border:1px solid var(--line);font:inherit">
+        <option>Produits conformes</option><option>Produits sous surveillance</option><option>Produits à détruire</option></select>
+      <b>Commentaire</b><textarea id="sign-comment" style="padding:9px;border-radius:9px;border:1px solid var(--line);font:inherit;min-height:70px" placeholder="Justification de la décision…"></textarea>
+    </div>
+    <button class="btn btn-ai" id="sign" style="margin-top:12px">Signer et clôturer le dossier</button>
+  {% else %}
+    <div class="muted">🔒 Seul un compte « Responsable » peut signer la clôture de ce dossier.</div>
+  {% endif %}
+</div>
+
+<div class="section"><h3>Rapport d'incident (IA)</h3><button class="btn btn-ai" id="gen">Générer avec l'IA</button></div>
+<div class="card">
+  <div class="muted" id="src">{% if incident.ai_report %}Source : {{ incident.ai_source }} – {{ incident.ai_report_at|date:"d/m/Y H:i:s" }}{% else %}Aucun rapport pour l'instant.{% endif %}</div>
+  <div class="report" id="report" style="margin-top:10px">{{ incident.ai_report|default:"Cliquez sur « Générer avec l'IA »." }}</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById("gen").addEventListener("click", async (e) => {
+  const b = e.target; b.disabled = true; b.textContent = "Génération…";
+  try { const j = await postJSON("{% url 'incident_report' incident.id %}");
+        document.getElementById("report").textContent = j.report;
+        document.getElementById("src").textContent = "Source : " + j.source + " – " + new Date(j.generated_at).toLocaleString("fr-FR"); }
+  catch (err) { alert(err.message); }
+  b.disabled = false; b.textContent = "Régénérer avec l'IA";
+});
+const s = document.getElementById("sign");
+if (s) s.addEventListener("click", async () => {
+  if (!confirm("Signer ce dossier ? La signature est définitive.")) return;
+  try { await postJSON("{% url 'incident_sign' incident.id %}", { decision: document.getElementById("decision").value,
+                       comment: document.getElementById("sign-comment").value.trim() }); location.reload(); }
+  catch (err) { alert(err.message); }
+});
+</script>
+{% endblock %}

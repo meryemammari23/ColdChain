@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Incidents{% endblock %}{% block page %}Historique des incidents{% endblock %}{% block subtitle %}Incidents terminés · traçabilité et signature du responsable{% endblock %}
+{% block content %}
+<div class="card" style="padding:0;overflow:auto">
+  <table>
+    <thead><tr><th>#</th><th>Début</th><th>Durée</th><th>Mesures</th><th>T max</th><th>T min</th><th>Technicien</th><th>Responsable</th><th>Signature</th><th></th></tr></thead>
+    <tbody>
+    {% for inc in incidents %}
+      <tr>
+        <td><b>#{{ inc.id }}</b></td>
+        <td>{{ inc.start_at|date:"d/m/Y H:i" }}</td>
+        <td>{{ inc.duration_display }}</td>
+        <td>{{ inc.counter }}</td>
+        <td class="t-bad"><b>{{ inc.max_temp|floatformat:1 }} °C</b></td>
+        <td>{{ inc.min_temp|floatformat:1 }} °C</td>
+        <td>{% if inc.op1_ack %}<span class="badge b-ok">✓ Accusé</span>{% else %}<span class="badge b-mute">–</span>{% endif %}</td>
+        <td>{% if inc.op2_ack or inc.op3_ack %}<span class="badge b-ok">✓ Accusé</span>{% elif inc.counter > 3 %}<span class="badge b-warn">Non validé</span>{% else %}<span class="badge b-mute">Non requis</span>{% endif %}</td>
+        <td>{% if inc.signed_by %}<span class="badge b-blue">✓ {{ inc.signoff_decision }}</span>{% else %}<span class="badge b-warn">À signer</span>{% endif %}</td>
+        <td><a href="{% url 'incident_detail' inc.id %}">Dossier →</a></td>
+      </tr>
+    {% empty %}<tr><td colspan="10" class="muted">Aucun incident archivé.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

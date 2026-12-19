@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Alertes{% endblock %}{% block page %}Historique des alertes{% endblock %}
+{% block subtitle %}Toutes les notifications envoyées · qui, quand, pourquoi et par quel canal{% endblock %}
+{% block content %}
+<div class="card" style="margin-bottom:18px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between">
+  <div class="seg">
+    <a href="?type={{ kind }}" class="{% if not pour %}on{% endif %}">Tout le binôme</a>
+    <a href="?pour=moi&type={{ kind }}" class="{% if pour == 'moi' %}on{% endif %}">Mes alertes</a>
+    {% for p in people %}<a href="?pour={{ p.username }}&type={{ kind }}" class="{% if pour == p.username %}on{% endif %}">{{ p.get_full_name|default:p.username }}</a>{% endfor %}
+  </div>
+  <div class="seg">
+    <a href="?pour={{ pour }}" class="{% if not kind %}on{% endif %}">Tous types</a>
+    {% for k, lbl in kinds %}{% if k != 'autre' %}<a href="?pour={{ pour }}&type={{ k }}" class="{% if kind == k %}on{% endif %}">{{ lbl }}</a>{% endif %}{% endfor %}
+  </div>
+</div>
+<div class="card" style="padding:0;overflow:auto">
+  <table>
+    <thead><tr><th>Date</th><th>Type</th><th>Alerte</th><th>Destinataires</th><th>Email</th><th>Telegram</th><th>ntfy</th></tr></thead>
+    <tbody>
+    {% for a in alerts %}
+      <tr>
+        <td class="mono" style="white-space:nowrap">{{ a.created_at|date:"d/m H:i:s" }}</td>
+        <td>{% if a.kind == 'predictive' %}<span class="badge b-blue">Prédictive IA</span>
+            {% elif a.kind == 'escalade' %}<span class="badge {% if a.level == 1 %}b-warn{% else %}b-bad{% endif %}">Niveau {{ a.level }}</span>
+            {% elif a.kind == 'fin' %}<span class="badge b-ok">Fin d'incident</span>{% else %}<span class="badge b-mute">Autre</span>{% endif %}</td>
+        <td><b>{{ a.subject }}</b><div class="muted" style="white-space:pre-line;margin-top:3px">{{ a.message }}</div>
+            {% if a.incident %}<a href="{% url 'incident_detail' a.incident.id %}" class="muted">Dossier #{{ a.incident.id }} →</a>{% endif %}</td>
+        <td>{% for u in a.recipients.all %}<div>{{ u.get_full_name|default:u.username }}</div>{% empty %}<span class="muted">Canal commun</span>{% endfor %}</td>
+        <td>{% if a.email_status == 'envoyé' %}<span class="badge b-ok">envoyé</span>{% elif 'erreur' in a.email_status %}<span class="badge b-bad">erreur</span>{% else %}<span class="badge b-mute">{{ a.email_status|default:"–" }}</span>{% endif %}</td>
+        <td>{% if a.telegram_status == 'envoyé' %}<span class="badge b-ok">envoyé</span>{% elif 'erreur' in a.telegram_status %}<span class="badge b-bad">erreur</span>{% else %}<span class="badge b-mute">{{ a.telegram_status|default:"–" }}</span>{% endif %}</td>
+        <td>{% if a.ntfy_status == 'envoyé' %}<span class="badge b-ok">envoyé</span>{% elif 'erreur' in a.ntfy_status %}<span class="badge b-bad">erreur</span>{% else %}<span class="badge b-mute">{{ a.ntfy_status|default:"–" }}</span>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="muted">Aucune alerte pour ce filtre.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

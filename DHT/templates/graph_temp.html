@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Température{% endblock %}{% block page %}Historique – Température{% endblock %}{% block subtitle %}Mesures du capteur DHT11 (°C){% endblock %}
+{% block head %}<script src="{% static 'js/chart.umd.min.js' %}?v=3"></script>{% endblock %}
+{% block content %}
+<div class="grid g-4" id="stats">
+  <div class="card"><div class="card-h"><h2>Dernière</h2></div><div class="kpi" id="s-last">–</div></div>
+  <div class="card"><div class="card-h"><h2>Moyenne</h2></div><div class="kpi" id="s-avg">–</div></div>
+  <div class="card"><div class="card-h"><h2>Minimum</h2></div><div class="kpi" id="s-min">–</div></div>
+  <div class="card"><div class="card-h"><h2>Maximum</h2></div><div class="kpi" id="s-max">–</div></div>
+</div>
+<div class="card" style="margin-top:16px">
+  <div class="card-h"><h2>Température sur la période</h2>
+    <div class="seg" id="win"><button data-m="60">1 h</button><button data-m="360">6 h</button><button data-m="1440" class="on">24 h</button><button data-m="10080">7 j</button></div>
+  </div>
+  <div class="chart chart-lg"><canvas id="chart"></canvas></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>const FIELD="temp", LABEL="Température (°C)", UNIT="°C", COLOR="#2563EB", TEMP_MIN={{ temp_min|stringformat:"g" }}, TEMP_MAX={{ temp_max|stringformat:"g" }};</script>
+<script src="{% static 'js/chart_utils.js' %}?v=3"></script>
+<script src="{% static 'js/graph.js' %}?v=3"></script>
+{% endblock %}

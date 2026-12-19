@@ -1,0 +1,56 @@
+{% load static %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}Cold Chain{% endblock %} – Supervision DHT11</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Crect width=%2224%22 height=%2224%22 rx=%226%22 fill=%22%23DBEAFE%22/%3E%3Cpath d=%22M12 4v16M5 8l14 8M19 8 5 16%22 stroke=%22%232563EB%22 stroke-width=%222%22/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{% static 'css/style.css' %}?v=4">
+  {% block head %}{% endblock %}
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="logo"><span class="dot"><svg class="i" viewBox="0 0 24 24"><path d="M12 2v20M4 6l16 12M20 6 4 18"/></svg></span><div>Cold Chain<small>Supervision DHT11 · IA</small></div></div>
+    {% with u=request.resolver_match.url_name %}
+    <nav class="nav">
+      <a href="{% url 'dashboard' %}" class="{% if u == 'dashboard' %}active{% endif %}"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Tableau de bord</a>
+      <a href="{% url 'graph_temp' %}" class="{% if u == 'graph_temp' %}active{% endif %}"><svg class="i" viewBox="0 0 24 24"><path d="M14 14.8V4a2 2 0 1 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg>Température</a>
+      <a href="{% url 'graph_hum' %}" class="{% if u == 'graph_hum' %}active{% endif %}"><svg class="i" viewBox="0 0 24 24"><path d="M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.6 6-11 6-11z"/></svg>Humidité</a>
+      <a href="{% url 'incident_archive' %}" class="{% if u == 'incident_archive' or u == 'incident_detail' %}active{% endif %}"><svg class="i" viewBox="0 0 24 24"><path d="M9 5h6M9 3h6v4H9z"/><rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 12h6M9 16h4"/></svg>Incidents</a>
+      <a href="{% url 'alert_history' %}" class="{% if u == 'alert_history' %}active{% endif %}"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>Alertes</a>
+      <a href="{% url 'architecture' %}" class="{% if u == 'architecture' %}active{% endif %}"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="6" height="6" rx="1.5"/><rect x="15" y="4" width="6" height="6" rx="1.5"/><rect x="9" y="15" width="6" height="6" rx="1.5"/><path d="M6 10v2h12v-2M12 12v3"/></svg>Architecture</a>
+      {% if user.is_superuser %}<a href="/admin/"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1A2 2 0 1 1 4.3 17l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1A2 2 0 1 1 7 4.3l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1A2 2 0 1 1 19.7 7l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Administration</a>{% endif %}
+    </nav>
+    {% endwith %}
+    <div class="foot">Plage autorisée<br><b>{{ temp_min|floatformat:"-1" }} – {{ temp_max|floatformat:"-1" }} °C</b><br>ESP8266 → Django REST → SQLite</div>
+  </aside>
+  <div class="main">
+    <header class="top">
+      <div><h1>{% block page %}Tableau de bord{% endblock %}</h1><div class="sub">{% block subtitle %}Chaîne du froid · supervision en temps réel{% endblock %}</div></div>
+      <div class="user">
+        <div style="text-align:right;line-height:1.25">
+          <div style="font-weight:700">{{ user.get_full_name|default:user.username }}</div>
+          <span class="muted">{{ role }}</span>
+        </div>
+        <div class="avatar">{{ user.username|first|upper }}</div>
+        <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-ghost" type="submit" title="Déconnexion"><svg class="i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></button></form>
+      </div>
+    </header>
+    <div class="content">{% block content %}{% endblock %}</div>
+  </div>
+</div>
+<script>
+  window.CSRF = document.querySelector('meta[name="csrf-token"]').content;
+  window.postJSON = async (url, body) => {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "X-CSRFToken": window.CSRF },
+                                 body: JSON.stringify(body || {}) });
+    let j = {}; try { j = await r.json(); } catch (e) {}
+    if (!r.ok) throw new Error(j.error || j.detail || ("HTTP " + r.status));
+    return j;
+  };
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
